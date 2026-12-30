@@ -22,7 +22,7 @@ config = config.replace("$USER1$/notify", "/usr/bin/env AUTOMATIO_BASE_URL=http:
 config += """
 define command {
     command_name test-file
-    command_line /bin/sh -c "if [ -e /tmp/$ARG1$ ]; then echo '97% used, 1.2 GB free'; exit 2; fi; echo '41% used'"
+    command_line /bin/sh /tmp/check.sh $ARG1$
 }
 define host {
     host_name web-1
@@ -55,6 +55,7 @@ define service {
 """
 inside("cat > /opt/nagios/libexec/notify_automatio.py && chmod 755 /opt/nagios/libexec/notify_automatio.py", pathlib.Path("notify_automatio.py").read_text())
 inside("cat > /opt/nagios/etc/objects/automatio.cfg && echo cfg_file=/opt/nagios/etc/objects/automatio.cfg >> /opt/nagios/etc/nagios.cfg", config)
+inside("cat > /tmp/check.sh", "if [ -e /tmp/$1 ]; then echo '97% used, 1.2 GB free'; exit 2; fi; echo '41% used'\n")
 inside("umask 077; printf test-key > /opt/nagios/etc/automatio.key; chown nagios /opt/nagios/etc/automatio.key")
 print(inside("/opt/nagios/bin/nagios -v /opt/nagios/etc/nagios.cfg | tail -n 12"))
 run("docker", "restart", "nagios")

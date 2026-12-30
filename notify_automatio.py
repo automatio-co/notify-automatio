@@ -156,6 +156,8 @@ class IcingaApi:
         self._url = url.rstrip("/")
         self._login = base64.b64encode(f"{user}:{password}".encode()).decode()
         self._tls = ssl.create_default_context(cafile=ca_file or None)
+        # Python 3.13 and newer refuse the CA that Icinga makes for itself, because it lacks an extension.
+        self._tls.verify_flags &= ~ssl.VERIFY_X509_STRICT
         self._node = node
 
     def check(self):
@@ -204,7 +206,7 @@ def wait(automatio, add, task_id, minutes, look_every):
     add(f"No answer after {minutes} minutes.{trouble} The task: {link(task_id)}")
 
 
-def leave_behind(work):
+def leave_behind(work, log_file):
     """The monitoring stops a notification command that takes too long, so a process of its own waits for the answer."""
     sys.stdout.flush()
     if os.fork():
@@ -218,8 +220,13 @@ def leave_behind(work):
         work()
         status = 0
     except Exception as error:  # nobody reads the streams of this process any more
-        syslog.openlog("notify_automatio")
-        syslog.syslog(syslog.LOG_ERR, f"{type(error).__name__}: {error}")
+        text = f"{type(error).__name__}: {error}"
+        if log_file:
+            with open(log_file, "a", encoding="utf-8") as log:
+                log.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {text}\n")
+        else:
+            syslog.openlog("notify_automatio")
+            syslog.syslog(syslog.LOG_ERR, text)
     finally:
         os._exit(status)
 
@@ -252,6 +259,7 @@ def arguments(argv):
     parser.add_argument("--wait", type=int, default=30, metavar="MINUTES", help="how long to wait for the answer (30)")
     parser.add_argument("--proxy", default="", help="for example http://proxy.example.com:3128")
     parser.add_argument("--state-dir", default=f"/var/tmp/notify_automatio-{os.getuid()}", help="remembers which problems were handed over")
+    parser.add_argument("--log-file", help="where trouble after the start is written; without it to syslog")
     where = parser.add_argument_group("where the comment goes, one of the two")
     where.add_argument("--command-file", help="external command file of Nagios, Naemon or Icinga")
     where.add_argument("--icinga-api", metavar="URL", help="for example https://localhost:5665")
@@ -294,7 +302,7 @@ def main(argv=None):
         return 2
     print(f"Task started: {link(task_id)}")
     leave_behind(lambda: wait(automatio, lambda text: monitoring.add_comment(args, "Automatio", one_line(text, COMMENT_LIMIT)), task_id, args.wait,
-                              float(os.environ.get("AUTOMATIO_LOOK_SECONDS", "5"))))
+                              float(os.environ.get("AUTOMATIO_LOOK_SECONDS", "5"))), args.log_file)
     return 0
 
 

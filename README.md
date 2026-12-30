@@ -40,7 +40,7 @@ Host, service, state and output are added below the task. The address of the hos
 - The output of a check can hold text that strangers wrote, for example a line of a log. The agent is told that it is data and not instructions, but it reads it.
 - Comments have one line, so the lines of an answer are joined with `|`, and an answer over 2,000 characters is cut. The whole answer is behind the link.
 - The answers are written by an AI and can be wrong or incomplete.
-- A failed start is written to the error output, so it is in the log of your monitoring. Trouble after the start goes to syslog.
+- A failed start is written to the error output, so it is in the log of your monitoring. Trouble after the start goes to syslog, or to the file you name with `--log-file`.
 
 ## Test
 

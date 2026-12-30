@@ -11,8 +11,9 @@ run("docker", "run", "-d", "--name", "icinga", "-h", "icinga-master", "-e", "ICI
 
 
 def logs():
-    done = subprocess.run(["docker", "logs", "--tail", "80", "icinga"], capture_output=True, text=True, check=False)
-    return done.stdout + done.stderr
+    done = subprocess.run(["docker", "logs", "--tail", "400", "icinga"], capture_output=True, text=True, check=False)
+    lines = [line for line in (done.stdout + done.stderr).splitlines() if "/v1/objects/" not in line and "HTTP client" not in line and "New client" not in line]
+    return "\n".join(lines) + "\nafter the start: " + inside("cat /tmp/notify.log || true")
 
 
 def inside(command, text=None):
@@ -34,7 +35,7 @@ object Service "Disk /var" {
 """
 inside("mkdir -p /etc/icinga2/scripts && umask 077 && printf test-key > /etc/icinga2/automatio.key && printf change-me > /etc/icinga2/automatio-api.password")
 inside("cat > /etc/icinga2/scripts/notify_automatio.py && chmod 755 /etc/icinga2/scripts/notify_automatio.py", pathlib.Path("notify_automatio.py").read_text())
-inside("cat > /etc/icinga2/automatio.conf", pathlib.Path("examples/icinga2.conf").read_text() + objects)
+inside("cat > /etc/icinga2/automatio.conf", pathlib.Path("examples/icinga2.conf").read_text().replace('"--type" =', '"--log-file" = "/tmp/notify.log"\n    "--type" =') + objects)
 inside("""grep -q automatio.conf /etc/icinga2/icinga2.conf || echo 'include "automatio.conf"' >> /etc/icinga2/icinga2.conf""")
 print(inside("icinga2 daemon -C 2>&1 | tail -n 25"))
 run("docker", "restart", "icinga")
