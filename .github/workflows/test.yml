@@ -1,0 +1,24 @@
+name: test
+on: [push, workflow_dispatch]
+permissions: { contents: read }
+jobs:
+  script:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix: { python: ["3.6", "3.14"] }
+    container: "python:${{ matrix.python }}-slim"
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest tests/test_script.py
+  monitoring:
+    needs: script
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix: { in: ["icinga", "nagios"] }
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 tests/in_${{ matrix.in }}.py
+      - if: failure()
+        run: docker logs --tail 100 ${{ matrix.in }}
